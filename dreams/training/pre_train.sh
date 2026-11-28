@@ -1,30 +1,41 @@
 #!/bin/bash
 #SBATCH --job-name DreaMS_pre-training
-#SBATCH --account OPEN-29-57
-#SBATCH --partition qgpu
+#SBATCH -p gpu
 #SBATCH --nodes 1
-#SBATCH --gpus 8
-#SBATCH --time 24:00:00
+#SBATCH --ntasks-per-node 8
+#SBATCH --gres=gpu:a100:8
+#SBATCH --cpus-per-task 4
+#SBATCH --mem 720G
+#SBATCH --time 2-00:00:00
+#SBATCH --output %x_%j.out
+#SBATCH --mail-type=END,FAIL
+#SBATCH --mail-user=maya.deen@tufts.edu
 
 # Activate conda environment
-eval "$(conda shell.bash hook)"
+module purge
+source ~/miniforge3/etc/profile.d/conda.sh
 conda activate dreams
 
 # Export project definitions
 $(python -c "from dreams.definitions import export; export()")
 
 # Move to running dir
-cd "${DREAMS_DIR}" || exit 3
+export SCRATCH=/cluster/scratch/mdeen01
+mkdir -p "$SCRATCH/dreams/runs"
+cd "$SCRATCH/dreams/runs" || exit 3
+export WANDB_DIR="$SCRATCH/dreams/runs"
 
-job_key="my_pre_training_run"
+job_key="pretrain_8gpu_a10"
 
 # Run the training script
 # Replace `python3 training/train.py` with `srun --export=ALL --preserve-env python3 training/train.py \`
 # when executing on a SLURM cluster via `sbatch`.
-python3 training/train.py \
+# Changed save top k (-1 --> 5)
+srun python3 "${DREAMS_DIR}/training/train.py" \
  --project_name SSL_VAL_4.0 \
  --job_key "${job_key}" \
  --run_name "${job_key}" \
+  --no_wandb \
  --frac_masks 0.3 \
  --train_regime pre-training \
  --dataset_pth "${GEMS_DIR}/GeMS_A/GeMS_A10.hdf5" \
@@ -49,7 +60,7 @@ python3 training/train.py \
  --lr 1e-4 \
  --batch_size 256 \
  --dropout 0.1 \
- --save_top_k -1 \
+ --save_top_k 5 \
  --att_dropout 0.1 \
  --residual_dropout 0.1 \
  --ff_dropout 0.1 \

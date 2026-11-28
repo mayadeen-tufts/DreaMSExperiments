@@ -8,6 +8,7 @@ from pytorch_lightning.loggers import WandbLogger
 from pytorch_lightning import seed_everything
 from pytorch_lightning.callbacks import LearningRateMonitor
 from pathlib import Path
+from datetime import timedelta #ADDED
 import warnings
 from numba import NumbaDeprecationWarning
 warnings.filterwarnings('ignore', message='.*cpp.*')  # Suppress internal torch TransfromerEncoder warnings
@@ -277,7 +278,8 @@ def main(args):
 
         # Define trainer
         strategy = pl.strategies.DDPStrategy(
-            find_unused_parameters=False if args.train_regime == 'pre-training' else True
+            find_unused_parameters=False if args.train_regime == 'pre-training' else True,
+            timeout=timedelta(hours=2) # ADDED
         ) if not cv else None
         trainer = pl.Trainer(
             strategy=strategy, max_epochs=args.max_epochs, logger=wandb_logger if not args.no_wandb else None,

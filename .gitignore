@@ -149,3 +149,15 @@ __pycache__
 *ckpt
 *pt
 *lightning_logs*
+
+# --- DreaMSExperiments ---
+# Downloaded datasets (re-downloadable from Hugging Face)
+data/GeMS/GeMS_A/
+data/merged/
+*.hdf5
+
+# SLURM job logs (written into the repo folder)
+*.out
+
+# Released checkpoints downloaded by dreams.api
+dreams/models/pretrained/
