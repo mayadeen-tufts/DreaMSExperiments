@@ -161,3 +161,9 @@ data/merged/
 
 # Released checkpoints downloaded by dreams.api
 dreams/models/pretrained/
+
+# Claude Code files — local only, never commit
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.mcp.json
