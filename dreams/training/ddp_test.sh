@@ -20,7 +20,7 @@ conda activate dreams
 $(python -c "from dreams.definitions import export; export()")
 
 # Move to running dir
-export SCRATCH=/cluster/scratch/mdeen01
+export SCRATCH=/cluster/tufts/hassounlab/mdeen01
 mkdir -p "$SCRATCH/dreams/runs"
 cd "$SCRATCH/dreams/runs" || exit 3
 export WANDB_DIR="$SCRATCH/dreams/runs"

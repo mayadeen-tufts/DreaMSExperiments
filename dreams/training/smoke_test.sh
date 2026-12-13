@@ -14,7 +14,7 @@ module purge
 source ~/miniforge3/etc/profile.d/conda.sh
 conda activate dreams
 
-export SCRATCH=/cluster/scratch/mdeen01
+export SCRATCH=/cluster/tufts/hassounlab/mdeen01
 $(python -c "from dreams.definitions import export; export()")
 
 mkdir -p "$SCRATCH/dreams/runs"
