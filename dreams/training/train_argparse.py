@@ -67,6 +67,15 @@ def parse_args():
     parser.add_argument('--cos_reg_alpha', type=float)
     parser.add_argument('--cos_reg_reduction', type=str, choices=['max', 'mean'])
 
+    # Atom-match distillation (DreaMS x MolHighlighter), see dreams/models/dreams/atom_match.py  # ADDED
+    parser.add_argument('--atom_match', action='store_true', help='Add the atom-match loss to SSL pre-training.')  # ADDED
+    parser.add_argument('--atom_dataset_pth', type=Path, help='Atom-pair HDF5 (pack_atom_dataset.py output).')  # ADDED
+    parser.add_argument('--atom_loss_w', type=float, default=1.0, help='lambda_max; 0 = baseline (no atom pass).')  # ADDED
+    parser.add_argument('--atom_loss_w_warmup_steps', type=int, default=5000, help='Linear lambda warmup on the global step; 0 = off.')  # ADDED
+    parser.add_argument('--atom_batch_size', type=int, default=64, help='Atom pairs per GPU per step.')  # ADDED
+    parser.add_argument('--atom_pool', type=str, default='lse', choices=['lse', 'softmax'])  # ADDED
+    parser.add_argument('--atom_val_frac', type=float, default=0.02, help='Fraction of queries held out for "Val atom loss".')  # ADDED
+
     # Model (MS-specific hyperparameters)
     parser.add_argument('--d_fourier', type=int)
     parser.add_argument('--d_peak', type=int)
@@ -123,6 +132,7 @@ def parse_args():
     parser.add_argument('--log_every_n_steps', type=int, default=10)
     parser.add_argument('--val_check_interval', type=float, default=1.)
     parser.add_argument('--log_figs', action='store_true')
+    parser.add_argument('--resume', action='store_true', help='Resume from <run_dir>/last.ckpt if it exists.')  # ADDED
 
     # Infrastructure
     # parser.add_argument('--accelerator', type=str, default='gpu')
@@ -168,6 +178,10 @@ def val_prep_args(args):
     assert not args.graphormer_mz_diffs or not args.d_mz_token
 
     assert not args.d_mz_token or not args.d_fourier
+
+    assert not args.atom_match or (args.train_regime == 'pre-training' and args.model == 'DreaMS'  # ADDED
+                                   and args.atom_dataset_pth is not None and args.atom_loss_w >= 0), \
+        '--atom_match needs pre-training with DreaMS and --atom_dataset_pth.'  # ADDED
 
     if args.model == 'DreaMS' and not args.pre_trained_pth:
         assert sum(e for e in [args.d_fourier, args.d_peak, args.d_mz_token] if e) % args.n_heads == 0

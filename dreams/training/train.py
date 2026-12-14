@@ -22,6 +22,9 @@ from dreams.models.heads.heads import *
 from dreams.models.baselines.deep_sets import *
 from dreams.training.train_argparse import parse_args
 from dreams.utils.data import ContrastiveSpectraDataset
+from dreams.models.dreams.atom_match import DreaMSAtomMatch  # ADDED
+from dreams.utils.atom_match_data import AtomPairDataset, AtomPairDataModule  # ADDED
+from pytorch_lightning.utilities import CombinedLoader  # ADDED
 import torch
 torch.set_printoptions(profile='full')
 torch.set_float32_matmul_precision('high')
@@ -72,6 +75,15 @@ def main(args):
                 dataset=dataset, batch_size=args.batch_size, val_frac=args.val_frac, num_workers=args.num_workers_data,
                 max_var_features=dataset.data[args.max_batch_var_features] if args.max_batch_var_features else None,
             )
+
+        # Atom-pair stream for the atom-match loss  # ADDED
+        if args.atom_match:  # ADDED
+            atom_dataset = AtomPairDataset(args.atom_dataset_pth, spec_preproc, logger=logger)  # ADDED
+            args.atom_emb_dim = atom_dataset.atom_emb_dim  # ADDED
+            atom_data_module = AtomPairDataModule(  # ADDED
+                atom_dataset, batch_size=args.atom_batch_size, val_frac=args.atom_val_frac, seed=args.seed,  # ADDED
+                num_workers=args.num_workers_data, logger=logger  # ADDED
+            )  # ADDED
     elif args.train_regime in {'fine-tuning', 'cv-fine-tuning'}:
         if args.dataset_pth.suffix == '.hdf5':
             msdata = du.MSData(args.dataset_pth, in_mem=True)
@@ -155,7 +167,12 @@ def main(args):
             data_module.setup_fold_index(i)
 
         # Define model
-        if args.model == 'DreaMS':
+        if args.model == 'DreaMS' and args.atom_match:  # ADDED
+            model = DreaMSAtomMatch(args, spec_preproc)  # ADDED
+            if args.pre_trained_pth:  # ADDED: weights only; fresh optimizer, scheduler, step 0 and head
+                model.load_dreams_weights(args.pre_trained_pth)  # ADDED
+                logger.info(f'Initialized DreaMS weights from {args.pre_trained_pth}.')  # ADDED
+        elif args.model == 'DreaMS':  # ADDED (was: if)
             if not args.pre_trained_pth:
             #     model = DreaMS.load_from_checkpoint(args.pre_trained_pth, map_location=torch.device(device))
             # else:
@@ -298,14 +315,34 @@ def main(args):
                     'num_params': sum(p.numel() for p in model.parameters() if p.requires_grad)
             })
 
+        # Resume from the last checkpoint of the same run (weights, optimizer, scheduler, global step)  # ADDED
+        ckpt_path = None  # ADDED
+        if args.resume and (run_dir / 'last.ckpt').exists():  # ADDED
+            ckpt_path = run_dir / 'last.ckpt'  # ADDED
+            logger.info(f'Resuming from {ckpt_path}.')  # ADDED
+
+        # Dataloaders  # ADDED
+        train_loaders = data_module.train_dataloader()  # ADDED
+        val_loaders = [l for l in [data_module.val_dataloader()] if l is not None]  # ADDED
+        if args.atom_match and args.atom_loss_w > 0:  # ADDED
+            # Every step gets an SSL and an atom batch; the SSL data defines the epoch, the atom stream cycles  # ADDED
+            train_loaders = CombinedLoader({'ssl': train_loaders, 'atom': atom_data_module.train_dataloader()},  # ADDED
+                                           mode='max_size_cycle')  # ADDED
+            if not args.no_val and atom_data_module.val_dataloader() is not None:  # ADDED
+                val_loaders.append(atom_data_module.val_dataloader())  # ADDED (dataloader_idx 1)
+
         # Compute validation metrics before the training
-        if args.train_regime == 'pre-training' and not args.no_val:
-            trainer.validate(model, data_module)
+        if args.atom_match:  # ADDED: once, on SSL + atom validation sets
+            if ckpt_path is None and not args.no_val:  # ADDED
+                trainer.validate(model, dataloaders=val_loaders)  # ADDED
+        elif ckpt_path is None:  # ADDED: skip on resume
+            if args.train_regime == 'pre-training' and not args.no_val:
+                trainer.validate(model, data_module)
 
-        trainer.validate(model, dataloaders=[l for l in [data_module.val_dataloader()] if l is not None])
+            trainer.validate(model, dataloaders=[l for l in [data_module.val_dataloader()] if l is not None])
 
-        trainer.fit(model, train_dataloaders=data_module.train_dataloader(),
-                    val_dataloaders=[l for l in [data_module.val_dataloader()] if l is not None])
+        trainer.fit(model, train_dataloaders=train_loaders, val_dataloaders=val_loaders,  # ADDED (was: data_module loaders)
+                    ckpt_path=ckpt_path)  # ADDED
 
 
 if __name__ == '__main__':
