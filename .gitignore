@@ -167,3 +167,7 @@ CLAUDE.md
 CLAUDE.local.md
 .claude/
 .mcp.json
+
+# All data (downloads + generated outputs). Already-tracked example files
+# (data/examples/, data/GeMS/auxiliary/) stay tracked; new files need git add -f.
+data/

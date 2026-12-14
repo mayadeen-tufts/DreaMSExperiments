@@ -14,11 +14,11 @@ module purge
 source ~/miniforge3/etc/profile.d/conda.sh
 conda activate dreams
 
-export SCRATCH=/cluster/tufts/hassounlab/mdeen01
+export RUNS_ROOT=/cluster/tufts/hassounlab/mdeen01/DreaMSExperiments
 $(python -c "from dreams.definitions import export; export()")
 
-mkdir -p "$SCRATCH/dreams/runs"
-cd "$SCRATCH/dreams/runs" || exit 3
+mkdir -p "$RUNS_ROOT/dreams/runs"
+cd "$RUNS_ROOT/dreams/runs" || exit 3
 
 python3 "${DREAMS_DIR}/training/train.py" \
  --project_name SMOKE \

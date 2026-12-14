@@ -20,10 +20,10 @@ conda activate dreams
 $(python -c "from dreams.definitions import export; export()")
 
 # Move to running dir
-export SCRATCH=/cluster/tufts/hassounlab/mdeen01
-mkdir -p "$SCRATCH/dreams/runs"
-cd "$SCRATCH/dreams/runs" || exit 3
-export WANDB_DIR="$SCRATCH/dreams/runs"
+export RUNS_ROOT=/cluster/tufts/hassounlab/mdeen01/DreaMSExperiments
+mkdir -p "$RUNS_ROOT/dreams/runs"
+cd "$RUNS_ROOT/dreams/runs" || exit 3
+export WANDB_DIR="$RUNS_ROOT/dreams/runs"
 
 job_key="pretrain_8gpu_a10"
 
